@@ -557,4 +557,92 @@ mod tests {
             "got {err:?}"
         );
     }
+
+    /// Live window-boundary semantics of the Redis fixed-window limiter.
+    ///
+    /// Gated on `EDGEWASM_TEST_REDIS_URL` (skips when unset, so the suite
+    /// runs without a Redis). Uses fixed synthetic window numbers passed to
+    /// [`redis_window_key`], so the assertions are deterministic — no
+    /// wall-clock flakes. Verifies: budget within one window, a fresh budget
+    /// on the next window, per-key isolation, and that over-budget keys get
+    /// a fresh budget after a window rollover.
+    #[tokio::test]
+    async fn redis_window_boundary_semantics() {
+        const RPS: u64 = 2;
+        const WINDOW_ONE: u64 = 1_700_000_000;
+        const WINDOW_TWO: u64 = 1_700_000_001;
+
+        let Ok(url) = std::env::var("EDGEWASM_TEST_REDIS_URL") else {
+            eprintln!("skipping: EDGEWASM_TEST_REDIS_URL not set (no live Redis)");
+            return;
+        };
+        let client = redis::Client::open(url).expect("redis url parses");
+        let mut conn = client
+            .get_connection_manager()
+            .await
+            .expect("redis connects");
+        let script = redis_allow_script();
+
+        let alice_first_window = redis_window_key(digest("a"), WINDOW_ONE);
+        let alice_next_window = redis_window_key(digest("a"), WINDOW_TWO);
+        let bob_first_window = redis_window_key(digest("b"), WINDOW_ONE);
+
+        // budget within a single window: rps=2 allows exactly 2
+        let allowed: bool = script
+            .key(&alice_first_window)
+            .arg(RPS)
+            .invoke_async(&mut conn)
+            .await
+            .expect("script runs");
+        assert!(allowed, "1st in window allowed");
+        let allowed: bool = script
+            .key(&alice_first_window)
+            .arg(RPS)
+            .invoke_async(&mut conn)
+            .await
+            .expect("script runs");
+        assert!(allowed, "2nd in window allowed");
+        let allowed: bool = script
+            .key(&alice_first_window)
+            .arg(RPS)
+            .invoke_async(&mut conn)
+            .await
+            .expect("script runs");
+        assert!(!allowed, "3rd in window rejected");
+
+        // window rollover grants a fresh budget immediately
+        let allowed: bool = script
+            .key(&alice_next_window)
+            .arg(RPS)
+            .invoke_async(&mut conn)
+            .await
+            .expect("script runs");
+        assert!(allowed, "new window resets budget");
+
+        // keys are isolated: b's budget is untouched by a's traffic
+        let allowed: bool = script
+            .key(&bob_first_window)
+            .arg(RPS)
+            .invoke_async(&mut conn)
+            .await
+            .expect("script runs");
+        assert!(allowed, "different key unaffected");
+
+        // keys expire (EXPIRE 2 set on first INCR) — no cleanup needed
+        let ttl: i64 = redis::cmd("TTL")
+            .arg(&alice_first_window)
+            .query_async(&mut conn)
+            .await
+            .expect("ttl query");
+        assert!(ttl > 0, "rate-limit key expires (ttl={ttl})");
+
+        // cleanup this test's keys so repeated runs stay deterministic
+        for key in [&alice_first_window, &alice_next_window, &bob_first_window] {
+            let _: () = redis::cmd("DEL")
+                .arg(key)
+                .query_async(&mut conn)
+                .await
+                .expect("del");
+        }
+    }
 }

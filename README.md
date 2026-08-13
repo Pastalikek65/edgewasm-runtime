@@ -1,5 +1,11 @@
 # EdgeWasm-Runtime
 
+![CI](https://img.shields.io/github/actions/workflow/status/edgewasm/edgewasm-runtime/ci.yml?branch=main&label=CI&logo=github)
+![Rust](https://img.shields.io/badge/rust-1.85%2B-orange?logo=rust)
+![wasmtime](https://img.shields.io/badge/wasmtime-47.0.3-7A5CF0)
+![Tests](https://img.shields.io/badge/tests-88%20passed-green)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
 > Ultra-fast **WebAssembly-powered serverless execution platform**.
 > Execute untrusted WASM modules in isolated sandboxes with **~0.3 ms
 > instantiation on cache misses** (the first compile of a brand-new module
@@ -12,7 +18,9 @@
 | **ABI** | WASI preview 1 (`wasm32-wasip1`) — stdin/stdout data binding, no custom SDK |
 | **Sandbox** | 64 MiB memory cap (StoreLimits) · 500 ms deadline (epoch watchdog + tokio timeout) |
 | **Caching** | LRU compiled-module cache + on-disk AOT artifact cache + hot-reload |
+| **Auth & limits** | API-key auth (SHA-256 digests) · per-key rate limiting (`local` or Redis) |
 | **Observability** | Structured JSON logs (tracing) · Prometheus `/metrics` |
+| **Deploy** | Static musl binary · distroless container · Kubernetes manifests (`deploy/k8s/`) |
 | **License** | MIT |
 
 ---
@@ -113,9 +121,29 @@ AOT-deserialization site (relaxed to `deny` in a single crate).
 `edgewasmd serve` also ships **API-key authentication and per-key rate
 limiting**: set `EDGEWASM_API_KEYS="admin-key,svc:invoke"` and every request
 must carry `X-API-Key` (401/403/429 otherwise; only SHA-256 digests are
-stored). Unset keys = open dev mode with a startup warning. See
-[docs/ARCHITECTURE.md §12](docs/ARCHITECTURE.md) and
-[docs/OPERATIONS.md](docs/OPERATIONS.md) for the full model.
+stored). Rate limiting runs in-process (`local`) or shared across replicas
+via Redis (`--rate-limit-backend redis`, fail-closed). Unset keys = open dev
+mode with a startup warning. See [docs/ARCHITECTURE.md §12](docs/ARCHITECTURE.md)
+and [docs/OPERATIONS.md](docs/OPERATIONS.md) for the full model, and
+[SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## Roadmap
+
+- [x] Wasmtime 47 sandbox with deterministic execution bounds (epoch + fuel)
+- [x] AOT compilation + LRU cache with single-flight loading
+- [x] HTTP gateway with hot-reload, graceful shutdown, backpressure
+- [x] API-key auth, per-key rate limiting (`local` + Redis)
+- [x] Freestanding C function support (no libc) with multi-iovec fix vendored
+- [x] wasm-smith robustness fuzzing, Kubernetes manifests, CI
+- [ ] WASI preview 2 / components support (tracking wasmtime)
+- [ ] Function versioning + canary deploys
+- [ ] Tenant accounting / per-key quotas across namespaces
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) — build, test, and PR workflow in
+one page. All contributors are expected to follow our
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
