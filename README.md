@@ -1,6 +1,6 @@
 # EdgeWasm-Runtime
 
-![CI](https://img.shields.io/github/actions/workflow/status/edgewasm/edgewasm-runtime/ci.yml?branch=main&label=CI&logo=github)
+![CI](https://img.shields.io/github/actions/workflow/status/Pastalikek65/edgewasm-runtime/ci.yml?branch=main&label=CI&logo=github)
 ![Rust](https://img.shields.io/badge/rust-1.85%2B-orange?logo=rust)
 ![wasmtime](https://img.shields.io/badge/wasmtime-47.0.3-7A5CF0)
 ![Tests](https://img.shields.io/badge/tests-88%20passed-green)
