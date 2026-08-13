@@ -1,7 +1,7 @@
 //! `edgewasmd serve` — assemble the gateway configuration and run it.
 
 use crate::cli::{DEFAULT_LRU_BYTES, DEFAULT_LRU_ENTRIES, ServeArgs};
-use edgewasm_gateway::{AuthConfig, GatewayConfig};
+use edgewasm_gateway::{AuthConfig, GatewayConfig, RateLimitBackend};
 use edgewasm_runtime::config::RuntimeLimits;
 use std::time::Duration;
 
@@ -19,7 +19,19 @@ pub(crate) async fn run(args: ServeArgs) -> anyhow::Result<()> {
     };
     limits.validate()?;
 
-    let auth = AuthConfig::parse(args.api_keys.as_deref().unwrap_or(""), args.rate_limit_rps)?;
+    // `value_parser` in the CLI restricts this to "local" | "redis", so the
+    // FromStr below cannot fail for CLI users (it can for library callers).
+    let backend: RateLimitBackend = args
+        .rate_limit_backend
+        .parse()
+        .map_err(|e: String| anyhow::anyhow!(e))?;
+    let auth = AuthConfig::parse_backend(
+        args.api_keys.as_deref().unwrap_or(""),
+        args.rate_limit_rps,
+        backend,
+        &args.redis_url,
+    )
+    .await?;
 
     let cfg = GatewayConfig {
         listen_addr: args.listen,

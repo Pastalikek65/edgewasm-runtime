@@ -96,6 +96,24 @@ pub(crate) struct ServeArgs {
     #[arg(long, env = "EDGEWASM_RATE_LIMIT_RPS", default_value_t = 0)]
     pub(crate) rate_limit_rps: u64,
 
+    /// Rate-limit backend: `local` (in-process) or `redis` (shared across
+    /// replicas; requires `--redis-url`).
+    #[arg(
+        long,
+        env = "EDGEWASM_RATE_LIMIT_BACKEND",
+        default_value = "local",
+        value_parser = ["local", "redis"]
+    )]
+    pub(crate) rate_limit_backend: String,
+
+    /// Redis connection URL for the `redis` rate-limit backend.
+    #[arg(
+        long,
+        env = "EDGEWASM_REDIS_URL",
+        default_value = "redis://127.0.0.1:6379"
+    )]
+    pub(crate) redis_url: String,
+
     /// Log format: `text` or `json`
     #[arg(
         long,

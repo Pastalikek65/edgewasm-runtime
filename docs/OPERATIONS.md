@@ -113,12 +113,6 @@ Every flag has an `EDGEWASM_*` environment variable and a default. The env
 variable wins over the flag default; an explicit flag wins over the env
 variable.
 
-## Configuration reference
-
-Every flag has an `EDGEWASM_*` environment variable and a default. The env
-variable wins over the flag default; an explicit flag wins over the env
-variable.
-
 ### `serve`
 
 | Flag | Env | Default | Meaning |
@@ -133,6 +127,8 @@ variable.
 | `--refresh-ms` | `EDGEWASM_REFRESH_MS` | `5000` | Hot-reload scan interval |
 | `--api-keys` | `EDGEWASM_API_KEYS` | unset | Comma-separated `key[:role]` list; role `admin` (default) or `invoke`. Unset = auth disabled (dev mode, warned at startup) |
 | `--rate-limit-rps` | `EDGEWASM_RATE_LIMIT_RPS` | `0` | Per-key fixed-window rate limit, requests/second (0 = disabled; needs keys) |
+| `--rate-limit-backend` | `EDGEWASM_RATE_LIMIT_BACKEND` | `local` | `local` (in-process) or `redis` (shared across replicas) |
+| `--redis-url` | `EDGEWASM_REDIS_URL` | `redis://127.0.0.1:6379` | Redis URL for the `redis` rate-limit backend (fail-fast at startup) |
 | `--log-format` | `EDGEWASM_LOG_FORMAT` | `text` | `text` or `json` |
 
 ### `compile` and `list`
@@ -142,6 +138,27 @@ variable.
   upload, usable for warming caches ahead of a deploy).
 - `edgewasmd list --modules-dir DIR`: print the functions the server would
   discover, without running it.
+
+### Distributed rate limiting (Redis)
+
+The `local` backend (default) keeps per-key budgets in the daemon's memory:
+correct for a single node, but each replica counts its own requests. For
+multi-replica deployments set `--rate-limit-backend redis` (or
+`EDGEWASM_RATE_LIMIT_BACKEND=redis`) with `--redis-url`; budgets then live
+in Redis and are shared cluster-wide.
+
+- **Algorithm:** fixed window (one wall-clock second) per key, implemented
+  as one atomic Lua script — `INCR` the per-key-per-window counter, set
+  `EXPIRE` on first hit, and compare the count against `--rate-limit-rps`.
+  A single round trip, so concurrent replicas cannot race.
+- **Fail-closed:** if Redis is unreachable at startup, the daemon refuses to
+  start (`rate limiter backend unavailable`). If Redis dies *after* startup,
+  requests answer `503 rate_limiter_unavailable` instead of letting
+  unbounded traffic through. This is deliberate: rate limiting is a safety
+  control, and failing open would defeat it.
+- **Ops:** point `--redis-url` at a managed Redis or a small dedicated
+  instance. Keys are namespaced (`ewr:rl:<digest>:<window>`), auto-expire
+  after 2 seconds, and need no cleanup.
 
 ## Tuning
 
@@ -174,11 +191,14 @@ granularity means the watchdog lands within ~10 ms of the 500 ms budget.
 | `edgewasm_active_sandboxes` | gauge | — | Current in-flight invocations; the saturation signal |
 | `edgewasm_memory_usage_bytes` | gauge | `function` | Peak linear memory of the last invocation per function |
 | `edgewasm_cache_hits_total` / `edgewasm_cache_misses_total` | counter | — | LRU + AOT effectiveness; hit ratio = 1 − misses/hits |
+| `edgewasm_rate_limited_total` | counter | — | Requests rejected by the per-key rate limiter (429s) |
 
 Alert-worthy signals: `edgewasm_active_sandboxes` pinned at
 `--max-concurrent` (you are saturated, 503s incoming), 504 spikes per
-function (a function hangs, the epoch watchdog is doing its job), and a
-cache hit ratio dropping (hot-reload churn or LRU thrash).
+function (a function hangs, the epoch watchdog is doing its job), a
+cache hit ratio dropping (hot-reload churn or LRU thrash), and
+`edgewasm_rate_limited_total` climbing (bad clients or an undersized
+`--rate-limit-rps`).
 
 ### Logs
 
@@ -200,9 +220,10 @@ Codes you will see: `not_found`, `invalid_func_id`, `payload_too_large`,
 `output_limit_exceeded`, `module_invalid`, `internal`, and — with
 `--api-keys` set — `unauthorized` (401, missing/invalid key),
 `forbidden` (403, key lacks the required role), `rate_limited` (429,
-per-key budget exhausted). Alert on `sandboxes_busy` and the 5xx codes;
-`unauthorized`/`forbidden`/`rate_limited` spikes mean bad clients or a
-misconfigured key.
+per-key budget exhausted), and `rate_limiter_unavailable` (503, the Redis
+backend is down — fail-closed). Alert on `sandboxes_busy` and the 5xx
+codes; `unauthorized`/`forbidden`/`rate_limited` spikes mean bad clients
+or a misconfigured key.
 
 ## Health checks
 

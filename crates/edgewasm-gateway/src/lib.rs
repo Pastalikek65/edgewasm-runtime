@@ -24,7 +24,10 @@ pub mod router;
 pub mod server;
 mod util;
 
-pub use auth::{API_KEY_HEADER, AuthConfig, AuthError, KeyRole, ParseError, Principal};
+pub use auth::{
+    API_KEY_HEADER, AuthConfig, AuthError, KeyRole, ParseError, Principal, RateLimitBackend,
+    RateLimitError,
+};
 pub use handlers::{GatewayState, dispatch};
 pub use metrics::GatewayMetrics;
 pub use registry::FunctionRegistry;

@@ -72,7 +72,7 @@ impl GatewayState {
     /// `X-API-Key` must match a configured key, the key's role must cover
     /// the route (management routes need `admin`), and the per-key rate
     /// budget must not be exhausted.
-    fn authorize(
+    async fn authorize(
         &self,
         route: &Route,
         key_header: Option<&HeaderValue>,
@@ -109,14 +109,22 @@ impl GatewayState {
             )));
         }
 
-        if !self.auth.allow(&principal) {
-            return Err(Box::new(error_envelope(
-                429,
-                "rate_limited",
-                "per-key request rate limit exceeded; retry later".to_owned(),
-            )));
+        match self.auth.allow(&principal).await {
+            Ok(true) => Ok(()),
+            Ok(false) => {
+                self.metrics.rate_limited.inc();
+                Err(Box::new(error_envelope(
+                    429,
+                    "rate_limited",
+                    "per-key request rate limit exceeded; retry later".to_owned(),
+                )))
+            }
+            Err(_) => Err(Box::new(error_envelope(
+                503,
+                "rate_limiter_unavailable",
+                "rate limiter backend unavailable; retry later".to_owned(),
+            ))),
         }
-        Ok(())
     }
 }
 
@@ -150,7 +158,10 @@ pub async fn dispatch(
 
     // Authentication, role, and rate limits run before any body read or
     // sandbox work: unauthenticated callers never consume resources.
-    if let Err(resp) = state.authorize(&route, parts.headers.get(API_KEY_HEADER)) {
+    if let Err(resp) = state
+        .authorize(&route, parts.headers.get(API_KEY_HEADER))
+        .await
+    {
         state
             .metrics
             .record_request(route_label(&route), resp.status().as_u16());

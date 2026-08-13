@@ -71,6 +71,9 @@ bytes = "1.6"
 wasmtime = "47.0"
 wasmtime-wasi = "47.0"
 
+# distributed rate limiting (Redis backend; tokio async client)
+redis = { version = "1.5", features = ["tokio-comp", "connection-manager", "script"] }
+
 # caching
 lru = "0.12"
 parking_lot = "0.12"

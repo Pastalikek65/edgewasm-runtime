@@ -16,6 +16,8 @@ pub struct GatewayMetrics {
     pub cache_hits: IntCounter,
     /// Invocations that compiled or deserialized (`edgewasm_cache_misses_total`).
     pub cache_misses: IntCounter,
+    /// Requests rejected by the per-key rate limiter (`edgewasm_rate_limited_total`).
+    pub rate_limited: IntCounter,
     registry: Registry,
 }
 
@@ -42,11 +44,16 @@ impl GatewayMetrics {
             "edgewasm_cache_misses_total",
             "Invocations that required compilation or AOT artifact deserialization.",
         )?;
+        let rate_limited = IntCounter::new(
+            "edgewasm_rate_limited_total",
+            "Requests rejected by the per-key rate limiter.",
+        )?;
 
-        let collectors: [Box<dyn prometheus::core::Collector>; 3] = [
+        let collectors: [Box<dyn prometheus::core::Collector>; 4] = [
             Box::new(http_requests.clone()),
             Box::new(cache_hits.clone()),
             Box::new(cache_misses.clone()),
+            Box::new(rate_limited.clone()),
         ];
         for collector in collectors {
             registry.register(collector)?;
@@ -56,6 +63,7 @@ impl GatewayMetrics {
             http_requests,
             cache_hits,
             cache_misses,
+            rate_limited,
             registry,
         }))
     }

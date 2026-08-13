@@ -306,6 +306,7 @@ invocation with `func_id`, `duration_ms`, `cold_start`, `status`.
 | Missing or invalid API key | 401 | `unauthorized` |
 | Key lacks the required role | 403 | `forbidden` |
 | Per-key rate limit exceeded | 429 | `rate_limited` |
+| Rate-limit backend down | 503 | `rate_limiter_unavailable` |
 
 Auth rows only apply when API keys are configured; see
 [`crates/edgewasm-gateway/src/auth.rs`](../crates/edgewasm-gateway/src/auth.rs)
@@ -327,6 +328,12 @@ and `docs/OPERATIONS.md` §Security. `/healthz` is always public.
   compares only SHA-256 digests (no key material in memory or logs), roles
   gate management routes (`admin`) vs invocation (`invoke`), and a per-key
   fixed-window rate limiter caps abuse (429). `/healthz` remains public.
+  The limiter is `local` (in-process) by default; `--rate-limit-backend
+  redis` switches it to a distributed fixed window in Redis (atomic Lua
+  INCR+EXPIRE, single round trip), giving shared per-key budgets across
+  replicas. The Redis backend fails closed: unreachable at startup is a
+  hard error, and an outage mid-flight answers `503 rate_limiter_unavailable`
+  (see `auth.rs` and `docs/OPERATIONS.md`).
 - Hard caps on memory, tables, instances, stack depth and execution time.
 - **Robustness fuzzing:** `tests/fuzz.rs` feeds the sandbox 150
   deterministic wasm-smith-generated modules per run and asserts the host
