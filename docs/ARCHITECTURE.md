@@ -190,7 +190,8 @@ This keeps the function SDK surface to zero — any `wasm32-wasip1` binary works
 `readv`/`writev` semantics are honored: multi-iovec reads and writes land **in
 order**. (Upstream `wasmtime-wasi` 47.0.3 truncates these to the first iovec;
 the runtime vendors a one-function fix — see
-`vendor/wasmtime-wasi/PATCH.md`.)
+`vendor/wasmtime-wasi/PATCH.md`. Checked 2026-08-13: 47.0.3 is the latest
+release and upstream issue #8037 is still open, so the patch still applies.)
 
 ## 7. Execution engine design (STEP 2)
 

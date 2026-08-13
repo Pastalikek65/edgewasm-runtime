@@ -241,7 +241,10 @@ The defense is layered.
 > `fd_read`/`fd_write` are honored in order (upstream truncates to the first
 > iovec). Function output is therefore never silently cut off. Revisit the
 > vendor directory on any wasmtime upgrade; the `multi_iovec_*` regression
-> tests in `crates/edgewasm-runtime/tests/sandbox.rs` guard it.
+> tests in `crates/edgewasm-runtime/tests/sandbox.rs` guard it. **As of
+> 2026-08-13, 47.0.3 is the latest published wasmtime/wasmtime-wasi release
+> and upstream issue #8037 remains open, so there is no newer version that
+> drops the patch — re-evaluate when either changes.**
 
 1. **The engine sandbox is the real boundary.** wasmtime gives each
    invocation an isolated linear memory, no host imports beyond the WASI
