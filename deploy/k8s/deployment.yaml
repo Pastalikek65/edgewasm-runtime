@@ -1,0 +1,66 @@
+# The gateway daemon. HPA scales replicas; multi-replica deployments should
+# switch the rate limiter to the Redis backend (--rate-limit-backend redis)
+# so per-key budgets are shared across pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edgewasmd
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+    app.kubernetes.io/name: edgewasmd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: edgewasmd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: edgewasmd
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: edgewasmd
+          image: edgewasm-runtime:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - serve
+            - --modules-dir
+            - /wasm-modules
+            - --listen
+            - 0.0.0.0:8080
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: edgewasm-config
+            - secretRef:
+                name: edgewasm-api-keys
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3

@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: edgewasmd
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+    app.kubernetes.io/name: edgewasmd
+spec:
+  selector:
+    app.kubernetes.io/name: edgewasmd
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  type: ClusterIP

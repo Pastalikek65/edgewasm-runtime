@@ -1,0 +1,24 @@
+# Horizontal autoscaling on CPU. Requires metrics-server in the cluster.
+# Note: with the local (in-process) rate limiter, per-key budgets are
+# per-pod; use the Redis backend for shared budgets when scaling out.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: edgewasmd
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: edgewasmd
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

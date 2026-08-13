@@ -76,15 +76,42 @@ make build-linux-native  # aarch64 on an aarch64 host, no Docker
 produce fully static binaries that run on any matching Linux without libc
 dependencies.
 
-### Kubernetes
+### Kubernetes (quick start)
 
-Run the Deployment with a `Service` in front. Two operational notes:
+Ready-made manifests live in `deploy/k8s/` (Namespace, ConfigMap, Secret,
+Deployment, Service, Ingress with TLS, HPA). From a checkout:
 
+```bash
+# 1. edit deploy/k8s/secret.yaml: put real API keys in EDGEWASM_API_KEYS
+#    (or create the secret imperatively, see the file header)
+# 2. provision a TLS cert for the Ingress host (e.g. cert-manager) into the
+#    `edgewasm-tls` secret, and set your real host in ingress.yaml
+kubectl apply -f deploy/k8s/
+kubectl -n edgewasm rollout status deploy/edgewasmd
+```
+
+Operational notes:
+
+- The image (`edgewasm-runtime:latest`) is built by `make docker`; the
+  container bundles `wasm-modules/` and runs `edgewasmd serve`. Deployed
+  functions (uploaded via the API) land in the container's writable layer and
+  are lost on restart, so for production:
 - Put the functions directory (and `.aot`) on a `PersistentVolume` so the
   AOT artifact cache survives pod restarts. Otherwise every restart pays the
   compile cost again and the LRU starts cold.
-- Point a `HorizontalPodAutoscaler` at `edgewasm_active_sandboxes` or
-  `edgewasm_http_requests_total` from the `/metrics` endpoint.
+- Point the `HorizontalPodAutoscaler` at CPU (included in `deploy/k8s/`),
+  or at `edgewasm_active_sandboxes` / `edgewasm_http_requests_total` from
+  the `/metrics` endpoint.
+- TLS terminates at the ingress; the daemon itself serves plain HTTP
+  (see Security).
+- With more than one replica, the in-process rate limiter is per-pod: switch
+  `--rate-limit-backend` to `redis` for shared per-key budgets.
+
+## Configuration reference
+
+Every flag has an `EDGEWASM_*` environment variable and a default. The env
+variable wins over the flag default; an explicit flag wins over the env
+variable.
 
 ## Configuration reference
 

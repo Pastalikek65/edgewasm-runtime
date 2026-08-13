@@ -1,0 +1,45 @@
+# TLS terminates at the ingress. Provision the certificate (e.g. cert-manager
+# with a ClusterIssuer) into the referenced secret, or swap in your own.
+#
+# The gateway itself has no TLS layer: TLS is deliberately the edge's job
+# (see docs/OPERATIONS.md "Security model").
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: edgewasmd
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "16m" # must be >= max-body-bytes
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - edgewasm.example.com
+      secretName: edgewasm-tls
+  rules:
+    - host: edgewasm.example.com
+      http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: edgewasmd
+                port:
+                  name: http
+          - path: /metrics
+            pathType: Prefix
+            backend:
+              service:
+                name: edgewasmd
+                port:
+                  name: http
+          - path: /healthz
+            pathType: Exact
+            backend:
+              service:
+                name: edgewasmd
+                port:
+                  name: http

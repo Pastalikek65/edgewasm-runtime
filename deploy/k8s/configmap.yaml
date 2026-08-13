@@ -1,0 +1,16 @@
+# Tunable gateway configuration. Values here map 1:1 to the flags in
+# `edgewasmd serve --help` (see docs/OPERATIONS.md for the full table).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: edgewasm-config
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+data:
+  EDGEWASM_LOG_FORMAT: "json"
+  EDGEWASM_MAX_CONCURRENT: "64"
+  EDGEWASM_MAX_MEMORY_BYTES: "67108864" # 64 MiB sandbox cap
+  EDGEWASM_TIMEOUT_MS: "500"
+  EDGEWASM_REFRESH_MS: "5000"
+  EDGEWASM_RATE_LIMIT_RPS: "0" # 0 = disabled; set per environment
