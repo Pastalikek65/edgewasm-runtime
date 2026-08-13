@@ -99,9 +99,12 @@ Operational notes:
 - Put the functions directory (and `.aot`) on a `PersistentVolume` so the
   AOT artifact cache survives pod restarts. Otherwise every restart pays the
   compile cost again and the LRU starts cold.
-- Point the `HorizontalPodAutoscaler` at CPU (included in `deploy/k8s/`),
-  or at `edgewasm_active_sandboxes` / `edgewasm_http_requests_total` from
-  the `/metrics` endpoint.
+- Point the `HorizontalPodAutoscaler` at CPU (the shipped `deploy/k8s/hpa.yaml`
+  uses CPU; needs only metrics-server, nothing edgewasm-specific). Custom
+  metrics (`edgewasm_active_sandboxes` / `edgewasm_http_requests_total`)
+  work too, but need a Prometheus + adapter setup that scrapes the
+  **authenticated** `/metrics` endpoint (see Observability) — only worth it
+  if you already run that stack.
 - TLS terminates at the ingress; the daemon itself serves plain HTTP
   (see Security).
 - With more than one replica, the in-process rate limiter is per-pod: apply
@@ -184,6 +187,23 @@ granularity means the watchdog lands within ~10 ms of the 500 ms budget.
 ## Observability
 
 ### Metrics (`GET /metrics`, Prometheus text format)
+
+**Access control:** when `--api-keys` is set, `/metrics` requires an
+**admin** key — it is not public like `/healthz`. Prometheus must send
+`X-API-Key: <admin-key>` on every scrape (the gateway reads only that
+header, not `Authorization`), and the key should be a dedicated scrape
+credential — an `admin` key; `invoke` keys get 403. Prometheus 2.26+
+scrape config (the `headers` option sets `X-API-Key` directly):
+
+```yaml
+scrape_configs:
+  - job_name: edgewasm
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["edgewasm.example.com"]
+    headers:
+      X-API-Key: <admin-key>
+```
 
 | Metric | Type | Labels | What it tells you |
 |--------|------|--------|-------------------|

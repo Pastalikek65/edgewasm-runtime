@@ -172,6 +172,15 @@ impl TestGateway {
             .await
             .expect("list request")
     }
+
+    async fn metrics_as(&self, key: &str) -> reqwest::Response {
+        self.client
+            .get(format!("{}/metrics", self.base()))
+            .header("X-API-Key", key)
+            .send()
+            .await
+            .expect("metrics request")
+    }
 }
 
 /// Spawn a gateway on an ephemeral port over `modules_dir`.
@@ -673,6 +682,28 @@ async fn auth_requires_a_key() {
         .await
         .unwrap();
     assert_eq!(metrics.status(), 401);
+}
+
+/// `/metrics` is admin-gated: `invoke` keys get 403, `admin` keys scrape.
+/// Prometheus operators must send an admin key (see docs/OPERATIONS.md).
+#[tokio::test]
+async fn metrics_requires_admin_role() {
+    let (gw, _dir) = spawn_authed_gateway(0).await;
+
+    // invoke-only key: forbidden (management route)
+    let resp = gw.metrics_as("invoke-secret").await;
+    assert_eq!(resp.status(), 403);
+    let body: serde_json::Value = resp.json().await.unwrap();
+    assert_eq!(body["error"]["code"], "forbidden");
+
+    // admin key: full scrape
+    let resp = gw.metrics_as("admin-secret").await;
+    assert_eq!(resp.status(), 200);
+    let text = resp.text().await.unwrap();
+    assert!(
+        text.contains("edgewasm_http_requests_total"),
+        "scrape has metrics"
+    );
 }
 
 /// Wrong key → 401; the failure is not distinguishable from a missing key.
