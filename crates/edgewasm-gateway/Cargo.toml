@@ -1,0 +1,35 @@
+[package]
+name = "edgewasm-gateway"
+description = "Async HTTP event gateway: tokio/hyper router, function registry, Prometheus metrics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+edgewasm-core = { path = "../edgewasm-core" }
+edgewasm-runtime = { path = "../edgewasm-runtime" }
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+parking_lot.workspace = true
+prometheus.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+tempfile.workspace = true
+wat.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,4 @@
+# Cargo-level convenience aliases.
+[alias]
+# `cargo xt ...` == run the edgewasmd binary (e.g. `cargo xt serve`)
+xt = "run -p edgewasm-cli --"

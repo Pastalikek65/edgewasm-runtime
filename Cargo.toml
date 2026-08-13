@@ -1,0 +1,130 @@
+# ============================================================================
+# EdgeWasm-Runtime — workspace manifest
+#
+# A production-grade, ultra-fast WebAssembly-powered serverless execution
+# platform. This workspace maps the Go-style layout requested in the blueprint
+# (cmd/, pkg/core, pkg/runtime, pkg/gateway, examples/) to idiomatic Rust
+# crates (see docs/ARCHITECTURE.md §Repository Layout).
+# ============================================================================
+
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+default-members = ["crates/edgewasm-cli"]
+# Example user-functions are independent crates (their own workspace) so they
+# can target wasm32-wasip1 without affecting the host build graph.
+exclude = ["examples/functions/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85" # MSRV for edition 2024
+license = "MIT"
+authors = ["EdgeWasm Contributors"]
+repository = "https://github.com/edgewasm/edgewasm-runtime"
+homepage = "https://github.com/edgewasm/edgewasm-runtime"
+description = "Ultra-fast WebAssembly-powered serverless execution platform with sub-millisecond instantiation on cache misses."
+keywords = ["wasm", "wasmtime", "serverless", "faas", "edge"]
+categories = ["web-programming", "wasm"]
+
+# ---------------------------------------------------------------------------
+# Shared dependency versions — single source of truth for the whole workspace.
+# ---------------------------------------------------------------------------
+[workspace.dependencies]
+# core / errors / config
+anyhow = "1.0"
+thiserror = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+
+# async runtime
+tokio = { version = "1.38", features = [
+    "rt-multi-thread",
+    "macros",
+    "time",
+    "sync",
+    "signal",
+    "net",
+    "io-util",
+] }
+futures = "0.3"
+
+# observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+prometheus = "0.13"
+
+# HTTP gateway (tokio/hyper per blueprint)
+hyper = { version = "1.4", features = ["http1", "http2", "server"] }
+hyper-util = { version = "0.1", features = [
+    "tokio",
+    "server",
+    "http1",
+    "http2",
+] }
+http = "1.1"
+http-body-util = "0.1"
+bytes = "1.6"
+
+# WASM runtime engine (STEP 2)
+wasmtime = "47.0"
+wasmtime-wasi = "47.0"
+
+# caching
+lru = "0.12"
+parking_lot = "0.12"
+
+# CLI
+clap = { version = "4.5", features = ["derive", "env"] }
+
+# tests / dev
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "http2",
+    "rustls-tls",
+] }
+wat = "1.2"
+sha2 = "0.10"
+tempfile = "3"
+
+# ---------------------------------------------------------------------------
+# Strict lint policy — applied to every workspace crate via `[lints] workspace
+# = true`. **unsafe code is hard-forbidden workspace-wide**; the single audited
+# exception (AOT artifact deserialization in edgewasm-runtime/src/aot.rs)
+# downgrades the lint to `deny` in that one crate (see its Cargo.toml) and
+# scopes the exception with an explicit `#[allow(unsafe_code)]` + safety
+# comment, per docs/PLAN.md.
+# ---------------------------------------------------------------------------
+[workspace.lints.rust]
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "deny", priority = -1 }
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Pedantic relaxations we deliberately diverge on:
+doc_markdown = "allow"
+module_name_repetitions = "allow"
+
+# ---------------------------------------------------------------------------
+# Release profile: optimized for cold-start latency and small binary footprint.
+# ---------------------------------------------------------------------------
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only" # cheap panic backtraces in production
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1
+
+# Vendored wasmtime-wasi 47.0.3 with a fix for multi-iovec fd_read/fd_write.
+# Upstream writes/reads only the FIRST non-empty iovec (silent truncation of
+# writev/readv-style calls, e.g. musl stdio on stdout). See
+# vendor/wasmtime-wasi/PATCH.md for the diff.
+[patch.crates-io]
+wasmtime-wasi = { path = "vendor/wasmtime-wasi" }

@@ -1,0 +1,10 @@
+target
+**/target
+.git
+.github
+docs
+examples
+tests
+wasm-modules/*.wasm
+*.md
+Dockerfile

@@ -1,0 +1,18 @@
+# Rust build artifacts
+/target
+**/target/
+
+# Compiled WASM modules and AOT artifact caches
+wasm-modules/*.wasm
+wasm-modules/*.cache
+*.ewrpc
+
+# Local scratch
+*.local.toml
+.env
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

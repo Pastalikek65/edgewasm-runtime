@@ -1,0 +1,51 @@
+[package]
+name = "edgewasm-runtime"
+description = "Wasmtime-based WASM/WASI sandbox engine: AOT compilation, LRU module cache, memory/fuel/epoch enforcement."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+bytes.workspace = true
+edgewasm-core = { path = "../edgewasm-core" }
+lru.workspace = true
+parking_lot.workspace = true
+prometheus.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+wasmtime = { workspace = true, features = ["async"] }
+wasmtime-wasi.workspace = true
+
+[dev-dependencies]
+arbitrary = "1"
+rand = "0.8"
+tempfile.workspace = true
+wasm-smith = "0.256"
+wat.workspace = true
+
+# Lint policy for this crate. `lints.workspace = true` is deliberately NOT
+# used: the workspace hard-forbids `unsafe` (`forbid`), but this crate
+# carries the single audited exception — AOT artifact deserialization in
+# src/aot.rs — which requires relaxing the lint to `deny` here (still an
+# error unless explicitly allowed at the one audited site). Every other
+# workspace crate keeps the hard `forbid` via `[lints] workspace = true`.
+# Keep this table in sync with the root `[workspace.lints]` table.
+[lints.rust]
+unsafe_code = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+doc_markdown = "allow"
+module_name_repetitions = "allow"

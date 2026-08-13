@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    name: unit + e2e tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Build example functions (wasm32-wasip1)
+        run: make build-functions
+      - name: Workspace tests
+        run: cargo test --workspace --all-targets
+      - name: End-to-end HTTP tests
+        run: EDGEWASM_MODULES_DIR=wasm-modules cargo test -p edgewasm-gateway --test e2e -- --test-threads=1
+
+  cross:
+    name: cross-compile (musl static, arm64+amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cross
+        run: cargo install cross --locked
+      - name: Build x86_64-unknown-linux-musl
+        run: cross build --release --target x86_64-unknown-linux-musl -p edgewasm-cli
+      - name: Build aarch64-unknown-linux-musl
+        run: cross build --release --target aarch64-unknown-linux-musl -p edgewasm-cli

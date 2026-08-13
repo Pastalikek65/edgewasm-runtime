@@ -1,0 +1,6 @@
+{
+  "git": {
+    "sha1": "5554cc1a651da536af2cc46c7324bdc085b162e3"
+  },
+  "path_in_vcs": "crates/wasi"
+}

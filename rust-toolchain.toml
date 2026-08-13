@@ -1,0 +1,9 @@
+# Pins the toolchain for every cargo/make invocation inside this repository.
+# `rustup` will install the channel and components on first use.
+[toolchain]
+channel = "stable"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+# WASI preview 1 target for example user-functions (wasm32-wasi was removed
+# from stable Rust in 1.84; wasm32-wasip1 is the current name).
+targets = ["wasm32-wasip1"]
