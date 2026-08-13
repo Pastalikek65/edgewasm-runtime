@@ -14,3 +14,8 @@ data:
   EDGEWASM_TIMEOUT_MS: "500"
   EDGEWASM_REFRESH_MS: "5000"
   EDGEWASM_RATE_LIMIT_RPS: "0" # 0 = disabled; set per environment
+  # Multi-replica deployments: uncomment to share per-key budgets via the
+  # bundled Redis (deploy/k8s/redis.yaml). The daemon fails fast at startup
+  # if Redis is unreachable, so apply redis.yaml first.
+  # EDGEWASM_RATE_LIMIT_BACKEND: "redis"
+  # EDGEWASM_REDIS_URL: "redis://edgewasm-redis:6379"

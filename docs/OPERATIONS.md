@@ -104,8 +104,11 @@ Operational notes:
   the `/metrics` endpoint.
 - TLS terminates at the ingress; the daemon itself serves plain HTTP
   (see Security).
-- With more than one replica, the in-process rate limiter is per-pod: switch
-  `--rate-limit-backend` to `redis` for shared per-key budgets.
+- With more than one replica, the in-process rate limiter is per-pod: apply
+  `deploy/k8s/redis.yaml` (bundled Redis, no persistence needed — rate-limit
+  keys auto-expire) and switch `--rate-limit-backend` to `redis` (see
+  ConfigMap comments). Apply Redis **before** flipping the backend: the
+  daemon fails fast at startup when Redis is unreachable.
 
 ## Configuration reference
 

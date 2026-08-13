@@ -1,0 +1,69 @@
+# Optional Redis for the distributed rate-limit backend.
+#
+# Apply only when running more than one replica of edgewasmd and you want
+# shared per-key budgets (see docs/OPERATIONS.md "Distributed rate limiting").
+# When applied, switch the deployment to the redis backend:
+#
+#   kubectl -n edgewasm set env deploy/edgewasmd \
+#     EDGEWASM_RATE_LIMIT_BACKEND=redis \
+#     EDGEWASM_REDIS_URL=redis://edgewasm-redis:6379
+#
+# (or bake those into deploy/k8s/configmap.yaml). The daemon fails fast at
+# startup if Redis is unreachable — apply redis.yaml before flipping the env.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edgewasm-redis
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+    app.kubernetes.io/name: edgewasm-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: edgewasm-redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: edgewasm-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - name: redis
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          # Rate-limit keys auto-expire after 2s; no persistence needed.
+          args: ["redis-server", "--save", "", "--appendonly", "no"]
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: edgewasm-redis
+  namespace: edgewasm
+  labels:
+    app.kubernetes.io/part-of: edgewasm-runtime
+    app.kubernetes.io/name: edgewasm-redis
+spec:
+  selector:
+    app.kubernetes.io/name: edgewasm-redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+  type: ClusterIP

@@ -20,6 +20,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      # The vendored wasmtime-wasi (multi-iovec patch) is a path dependency,
+      # not a workspace member, so --workspace does not lint it. It is code
+      # we maintain; keep it warning-free here too.
+      - run: cargo clippy -p wasmtime-wasi -- -D warnings
 
   test:
     name: unit + e2e tests
@@ -31,6 +35,8 @@ jobs:
           targets: wasm32-wasip1
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Install clang (freestanding C example functions)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
       - name: Build example functions (wasm32-wasip1)
         run: make build-functions
       - name: Workspace tests
