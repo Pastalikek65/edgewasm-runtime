@@ -173,29 +173,6 @@ impl WasiP1Ctx {
         self.consume_fuel(byte_size)
     }
 
-    /// Returns the first non-empty buffer in `ciovs` or a single empty buffer
-    /// if they're all empty.
-    ///
-    /// Additionally consumes a corresponding amount of fuel appropriate to the
-    /// size of `ciovs` and the first non-empty array.
-    fn first_non_empty_ciovec(
-        &mut self,
-        memory: &GuestMemory<'_>,
-        ciovs: types::CiovecArray,
-    ) -> Result<GuestPtr<[u8]>> {
-        self.consume_fuel_for_array(ciovs)?;
-        for iov in ciovs.iter() {
-            let iov = memory.read(iov?)?;
-            if iov.buf_len == 0 {
-                continue;
-            }
-            let ret = iov.buf.as_array(iov.buf_len);
-            self.consume_fuel_for_array(ret)?;
-            return Ok(ret);
-        }
-        Ok(GuestPtr::new((0, 0)))
-    }
-
     /// Returns the first non-empty buffer in `iovs` or a single empty buffer if
     /// they're all empty.
     ///
@@ -669,7 +646,13 @@ impl WasiP1Ctx {
 
                 // EDGEWASM PATCH: loop over every collected iovec instead of
                 // writing only the first one; `at` advances with the running
-                // total so multi-iovec writes land contiguously.
+                // total so multi-iovec writes land contiguously. The base
+                // offset honors `FdWrite::At` (fd_pwrite) or the file cursor
+                // (fd_write), matching upstream semantics.
+                let base_at = match write {
+                    FdWrite::At(offset) => offset,
+                    FdWrite::AtCur => pos,
+                };
                 let do_write = move |f: &cap_std::fs::File, buf: &[u8], at: u64| {
                     // Note that this is implementing Linux semantics of
                     // `pwrite` where the offset is ignored if the file was
@@ -683,7 +666,7 @@ impl WasiP1Ctx {
 
                 let mut total = 0u64;
                 for buf in bufs {
-                    let at = if append { 0 } else { pos + total };
+                    let at = if append { 0 } else { base_at + total };
                     let nwritten = match f.as_blocking_file() {
                         // If we can block then skip the copy out of wasm memory
                         // and write directly to `f`.

@@ -28,7 +28,9 @@ is why the shipped Rust examples never surfaced it.
 - `fd_write_impl` (shared by `fd_write` and `fd_pwrite`): collects every
   non-empty iovec and writes them **in order**, summing the byte count; the
   file cursor advances by the running total so multi-iovec writes land
-  contiguously. Append-mode files still append.
+  contiguously. Append-mode files still append. The base offset honors
+  `FdWrite::At(offset)` (i.e. `fd_pwrite`) vs `FdWrite::AtCur` (`fd_write`),
+  preserving the upstream pwrite-at-offset semantics while looping.
 - `fd_read`: collects every non-empty iovec and fills them **in order** until
   the data is exhausted (a short read ends the loop), for both files and the
   stdin stream; the file cursor advances accordingly.
@@ -40,11 +42,18 @@ mirroring the original `consume_fuel_for_array` behavior).
 standalone `fd_pread` implementation is left untouched because this runtime
 never preopens files (no host filesystem access), so it is unreachable here.
 
+## Upstream status (checked 2026-08-13)
+
+[bytecodealliance/wasmtime#8037](https://github.com/bytecodealliance/wasmtime/issues/8037)
+("fd_write ignores iovs_len > 1") remains **open**; the multi-iovec limitation
+is still present in the 47.0.3 p1 adapter, so this patch is still required.
+
 ## Revisit
 
-Upstream fixed this in later wasmtime releases. When the runtime upgrades
-past wasmtime 47, verify `first_non_empty_iovec`/`first_non_empty_ciovec`
-usage in the p1 adapter is gone, then delete this directory and the
-`[patch.crates-io]` section in `Cargo.toml`. The regression test
-`crates/edgewasm-runtime/tests/sandbox.rs::multi_iovec_stdout_and_stdin`
-asserts the correct behavior and will catch any regression.
+When the runtime upgrades past wasmtime 47, verify the p1 adapter no longer
+truncates multi-iovec `fd_read`/`fd_write` (the `first_non_empty_*` helpers
+should be gone), then delete this directory and the `[patch.crates-io]`
+section in `Cargo.toml`. The regression tests
+`crates/edgewasm-runtime/tests/sandbox.rs::multi_iovec_stdout_is_fully_written`
+and `multi_iovec_stdin_read_fills_all_buffers` assert the correct behavior
+and will catch any regression.
