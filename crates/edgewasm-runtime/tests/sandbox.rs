@@ -142,7 +142,7 @@ async fn stdout_becomes_response_body() {
     let resp = run(&ts, WAT_ECHO, b"").await.expect("echo runs");
     assert_eq!(resp.status, 200);
     assert_eq!(resp.body, b"hello from wasm");
-    assert!(resp.stderr.is_empty());
+    assert_eq!(resp.stderr, [] as [u8; 0]);
     assert!(resp.cold_start, "first execution is a cold start");
 }
 
